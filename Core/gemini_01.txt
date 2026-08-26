@@ -1,0 +1,42 @@
+Archivo de Inicio (startup_stm32f446retx.s)
+
+Este archivo está escrito en lenguaje ensamblador y es el primer código que se ejecuta cuando el microcontrolador se enciende o se reinicia.  
+
+    Preparación de memoria: Establece el puntero de pila (Stack Pointer) inicial y copia los valores de inicialización de las variables (la sección .data) desde la memoria Flash hacia la memoria SRAM.  
+
+    Limpieza de variables: Llena con ceros la sección .bss de la memoria RAM, asegurando que las variables no inicializadas comiencen en cero.  
+
+    Tabla de vectores: Define la tabla de vectores, asignando las direcciones de memoria para las distintas excepciones y rutinas de servicio de interrupción del hardware.  
+
+    Salto a C: Llama a la función SystemInit, ejecuta los constructores estáticos a través de __libc_init_array y finalmente realiza un salto a tu función main en C.  
+
+Archivo Principal (main.c)
+
+Este documento contiene el núcleo de tu aplicación y es donde reside la lógica principal del programa.  
+
+    Inicialización del sistema: Ejecuta HAL_Init() para reiniciar los periféricos e inicializar la interfaz Flash, y luego llama a SystemClock_Config() para establecer la velocidad y configuración de los relojes del microcontrolador.  
+
+    Configuración de hardware: Llama a MX_GPIO_Init() para preparar un pin de salida para un LED (LD2_Pin) y un pin de entrada, y usa MX_USART2_UART_Init() para configurar la comunicación serial a 115200 baudios.  
+
+    Bucle infinito: Dentro del ciclo while (1), el programa incrementa continuamente dos variables de conteo: g_amin_cnt (global) y main_cnt (local).  
+
+    Acción visible: En el mismo bucle, invierte el estado lógico del pin asociado al LED mediante HAL_GPIO_TogglePin y hace una pausa de 500 milisegundos con HAL_Delay(500).  
+
+Archivo de Interrupciones (stm32f4xx_it.c)
+
+Este archivo agrupa las Rutinas de Servicio de Interrupción (ISR) exclusivas para las excepciones del procesador Cortex-M4.  
+
+    Manejo de errores: Provee funciones como HardFault_Handler o MemManage_Handler, las cuales atrapan fallos críticos del sistema y los retienen en bucles infinitos para facilitar su depuración.  
+
+    Base de tiempo: Incluye la rutina SysTick_Handler, la cual llama a HAL_IncTick() cada vez que el temporizador del sistema genera una interrupción. Esta acción es vital para que la función HAL_Delay(500) del archivo principal pueda medir el paso del tiempo correctamente.  
+
+¿Te gustaría profundizar en cómo se configura y funciona algún periférico en particular, como la comunicación USART2 o los puertos GPIO?
+
+
+
+
+
+Basado en los archivos proporcionados (específicamente startup_stm32f446retx.s, main.c y stm32f4xx_it.c),
+
+
+aquí te detallo la evolución cronológica de la variable global del reloj del sistema (SystemCoreClock) y el temporizador del sistema (SysTick) desde el encendido hasta el bucle infinito:1. Inicialización en Ensamblador (Reset_Handler)Contexto: El procesador entra aquí inmediatamente tras el reinicio.  SystemCoreClock: Antes de saltar a main, el código llama a la función SystemInit. En la familia STM32F4, esta función típicamente configura el reloj básico usando el Oscilador Interno de Alta Velocidad (HSI), el cual funciona a 16 MHz. Por lo tanto, el sistema arranca con SystemCoreClock en 16,000,000 Hz.  SysTick: En esta etapa inicial, el temporizador SysTick se encuentra deshabilitado por defecto a nivel de hardware.2. Entrada a main() y HAL_Init()Contexto: El flujo del programa entra a la función main e invoca HAL_Init().  SystemCoreClock: Sigue siendo 16 MHz.SysTick: La función HAL_Init() enciende por primera vez el SysTick. Configura sus registros para generar una interrupción exacta cada 1 milisegundo basándose en la velocidad actual del sistema (16 MHz). A partir de este momento, el hardware del SysTick comienza a contar hacia atrás y genera llamadas a SysTick_Handler().  3. Configuración del Reloj en SystemClock_Config()Contexto: Esta función reconfigura drásticamente los relojes del núcleo y los periféricos.  SystemCoreClock: El código configura el multiplicador PLL usando el reloj interno (HSI, 16 MHz). Según los parámetros en tu código, ocurre la siguiente transformación matemática:  Se divide entre PLLM = 16 (16 MHz / 16 = 1 MHz).  Se multiplica por PLLN = 336 (1 MHz * 336 = 336 MHz en el oscilador controlado por voltaje o VCO).  Se divide por PLLP_DIV4 (4) para el reloj principal (336 MHz / 4 = 84 MHz).  La función HAL_RCC_ClockConfig actualiza internamente la variable SystemCoreClock a 84,000,000 Hz.  SysTick: Como la frecuencia del procesador cambió de 16 MHz a 84 MHz, mantener el SysTick con la configuración anterior haría que el conteo del tiempo fuera erróneo. La biblioteca HAL automáticamente reconfigura el registro de recarga del SysTick para que se adecúe a la nueva frecuencia de 84 MHz, manteniendo intacta la interrupción de 1 ms.4. Llegada al Bucle Principal while(1)SystemCoreClock: Se mantiene estático en 84 MHz durante el resto de la ejecución, dictando la velocidad a la que se procesan las instrucciones y funcionan los periféricos configurados.SysTick: El temporizador opera continuamente en segundo plano. Cuenta desde 83,999 hasta 0 (a la velocidad de 84 MHz) para desencadenar la rutina SysTick_Handler. Esto permite que, dentro del while(1), la función HAL_Delay(500) sepa exactamente cuándo han pasado 500 milisegundos y ejecute correctamente la intermitencia del LED (LD2_Pin).

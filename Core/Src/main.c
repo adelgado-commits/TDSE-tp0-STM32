@@ -56,7 +56,7 @@ static void MX_USART2_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+int  g_amin_cnt;
 /* USER CODE END 0 */
 
 /**
@@ -67,7 +67,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+	int main_cnt;
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -76,7 +76,8 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
+  g_amin_cnt = 0;
+  main_cnt = 0;
   /* USER CODE END Init */
 
   /* Configure the system clock */
@@ -98,8 +99,11 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-
+	  g_amin_cnt++;
+	  main_cnt++;
     /* USER CODE BEGIN 3 */
+	  HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
+	  HAL_Delay(500);
   }
   /* USER CODE END 3 */
 }
